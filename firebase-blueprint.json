@@ -1,0 +1,295 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Publicly minimal non-PII user identity and role metadata for FasalDeal marketplace participants.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["farmer", "buyer", "transport"] },
+        "location": { "type": "string", "maxLength": 100 },
+        "vehicleLabel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Private contact PII (phone and email) isolated to the owning user only.",
+      "type": "object",
+      "properties": {
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "CropListingDoc": {
+      "title": "CropListingDoc",
+      "description": "Farmer crop harvest listing stored in Firestore without exposing private contact details.",
+      "type": "object",
+      "properties": {
+        "farmerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "variety": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "enum": ["grains", "pulses", "oilseeds", "vegetables"] },
+        "grade": { "type": "string", "enum": ["Grade A", "Grade B", "FAQ"] },
+        "quantityQuintals": { "type": "number" },
+        "unitDisplay": { "type": "string", "maxLength": 40 },
+        "askingPricePerQuintal": { "type": "number" },
+        "village": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["available", "reserved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "farmerUid",
+        "farmerName",
+        "cropName",
+        "category",
+        "grade",
+        "quantityQuintals",
+        "askingPricePerQuintal",
+        "village",
+        "district",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConnectionRequestDoc": {
+      "title": "ConnectionRequestDoc",
+      "description": "LinkedIn-style connection request between two FasalDeal users (farmer, buyer, or transport partner).",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderRole": { "type": "string", "enum": ["farmer", "buyer", "transport"] },
+        "senderLocation": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "receiverUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiverName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "receiverRole": { "type": "string", "enum": ["farmer", "buyer", "transport"] },
+        "receiverLocation": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "senderLocation",
+        "receiverUid",
+        "receiverName",
+        "receiverRole",
+        "receiverLocation",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ConnectionDoc": {
+      "title": "ConnectionDoc",
+      "description": "Accepted connection between two FasalDeal users enabling private chat.",
+      "type": "object",
+      "properties": {
+        "user1Uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "user1Name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "user1Role": { "type": "string", "enum": ["farmer", "buyer", "transport"] },
+        "user1Location": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "user2Uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "user2Name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "user2Role": { "type": "string", "enum": ["farmer", "buyer", "transport"] },
+        "user2Location": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 265, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "user1Uid",
+        "user1Name",
+        "user1Role",
+        "user1Location",
+        "user2Uid",
+        "user2Name",
+        "user2Role",
+        "user2Location",
+        "chatId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationDoc": {
+      "title": "NotificationDoc",
+      "description": "User-scoped notification for incoming connection requests and accepted connections.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderRole": { "type": "string", "enum": ["farmer", "buyer", "transport"] },
+        "type": { "type": "string", "enum": ["connection_request", "connection_accepted"] },
+        "relatedRequestId": { "type": "string", "minLength": 1, "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "readAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "recipientUid",
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "type",
+        "relatedRequestId",
+        "message",
+        "read",
+        "createdAt"
+      ]
+    },
+    "ChatRequestDoc": {
+      "title": "ChatRequestDoc",
+      "description": "Buyer-to-farmer listing chat request or connection-only private conversation metadata.",
+      "type": "object",
+      "properties": {
+        "chatType": { "type": "string", "enum": ["listing", "connection"] },
+        "connectionId": { "type": "string", "minLength": 1, "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "variety": { "type": "string", "maxLength": 80 },
+        "grade": { "type": "string", "enum": ["Grade A", "Grade B", "FAQ"] },
+        "quantityQuintals": { "type": "number" },
+        "askingPricePerQuintal": { "type": "number" },
+        "locationLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "farmerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "buyerUnreadCount": { "type": "number" },
+        "farmerUnreadCount": { "type": "number" },
+        "lastMessagePreview": { "type": "string", "maxLength": 160 },
+        "dealTerms": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "listingId",
+        "cropName",
+        "grade",
+        "quantityQuintals",
+        "askingPricePerQuintal",
+        "locationLabel",
+        "buyerUid",
+        "buyerName",
+        "farmerUid",
+        "farmerName",
+        "status",
+        "buyerUnreadCount",
+        "farmerUnreadCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessageDoc": {
+      "title": "ChatMessageDoc",
+      "description": "Immutable chat message inside an accepted listing or connected user conversation.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderRole": { "type": "string", "enum": ["buyer", "farmer", "transport"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "topic": { "type": "string", "enum": ["general", "price", "quantity", "quality", "transport", "delivery_date", "payment_terms"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "OrderDoc": {
+      "title": "OrderDoc",
+      "description": "Confirmed agricultural order created only after mutual buyer and farmer approval of deal terms.",
+      "type": "object",
+      "properties": {
+        "chatRequestId": { "type": "string", "minLength": 1, "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "farmerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cropName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "quantityQuintals": { "type": "number" },
+        "agreedRatePerQuintal": { "type": "number" },
+        "qualityGrade": { "type": "string", "enum": ["Grade A", "Grade B", "FAQ"] },
+        "transportMode": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "deliveryDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "paymentTerms": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "originLocation": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "currentStage": { "type": "string", "enum": ["placed", "farmer_confirmed", "pickup_scheduled", "in_transit", "delivered"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "chatRequestId",
+        "listingId",
+        "buyerUid",
+        "buyerName",
+        "farmerUid",
+        "farmerName",
+        "cropName",
+        "quantityQuintals",
+        "agreedRatePerQuintal",
+        "qualityGrade",
+        "transportMode",
+        "deliveryDate",
+        "paymentTerms",
+        "originLocation",
+        "currentStage",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "User role and non-PII display profile owned by userId."
+    },
+    "/users/{userId}/private/contact": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Private contact details strictly isolated to the owning userId."
+    },
+    "/cropListings/{listingId}": {
+      "schema": { "$ref": "#/entities/CropListingDoc" },
+      "description": "Farmer crop harvest listings without private phone or email fields."
+    },
+    "/connectionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ConnectionRequestDoc" },
+      "description": "LinkedIn-style connection requests keyed deterministically by sorted UID pair."
+    },
+    "/connections/{connectionId}": {
+      "schema": { "$ref": "#/entities/ConnectionDoc" },
+      "description": "Accepted bilateral connections between FasalDeal participants."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationDoc" },
+      "description": "Recipient-scoped notifications for connection requests and acceptances."
+    },
+    "/chatRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ChatRequestDoc" },
+      "description": "Buyer-to-farmer listing chat requests and connected-user private conversations."
+    },
+    "/chatRequests/{requestId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "Private real-time chat messages readable/writable only by authorized participants."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderDoc" },
+      "description": "Orders created strictly after mutual buyer and farmer confirmation of agreed deal terms."
+    }
+  }
+}

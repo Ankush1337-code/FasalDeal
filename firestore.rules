@@ -1,0 +1,736 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 265 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRole(r) {
+      return r in ['farmer', 'buyer', 'transport'];
+    }
+
+    function isValidCategory(c) {
+      return c in ['grains', 'pulses', 'oilseeds', 'vegetables'];
+    }
+
+    function isValidGrade(g) {
+      return g in ['Grade A', 'Grade B', 'FAQ'];
+    }
+
+    function isValidTopic(t) {
+      return t in ['general', 'price', 'quantity', 'quality', 'transport', 'delivery_date', 'payment_terms'];
+    }
+
+    function isSortedPairId(id, uidA, uidB) {
+      return (uidA < uidB && id == uidA + '__' + uidB)
+        || (uidB < uidA && id == uidB + '__' + uidA);
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'location', 'vehicleLabel', 'createdAt', 'updatedAt'])
+        && isValidShortId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && isValidRole(data.role)
+        && (!('location' in data) || (data.location is string && data.location.size() <= 100))
+        && (!('vehicleLabel' in data) || (data.vehicleLabel is string && data.vehicleLabel.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateContact(data) {
+      return data.keys().hasAll(['updatedAt'])
+        && data.keys().hasOnly(['phone', 'email', 'updatedAt'])
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCropListing(data) {
+      return data.keys().hasAll([
+          'farmerUid', 'farmerName', 'cropName', 'category', 'grade',
+          'quantityQuintals', 'askingPricePerQuintal', 'village', 'district',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'farmerUid', 'farmerName', 'cropName', 'variety', 'category', 'grade',
+          'quantityQuintals', 'unitDisplay', 'askingPricePerQuintal', 'village',
+          'district', 'state', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.farmerUid)
+        && data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 80
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && (!('variety' in data) || (data.variety is string && data.variety.size() <= 80))
+        && isValidCategory(data.category)
+        && isValidGrade(data.grade)
+        && data.quantityQuintals is number && data.quantityQuintals > 0 && data.quantityQuintals <= 100000
+        && (!('unitDisplay' in data) || (data.unitDisplay is string && data.unitDisplay.size() <= 40))
+        && data.askingPricePerQuintal is number && data.askingPricePerQuintal >= 0 && data.askingPricePerQuintal <= 1000000
+        && data.village is string && data.village.size() >= 1 && data.village.size() <= 80
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 80
+        && (!('state' in data) || (data.state is string && data.state.size() <= 60))
+        && (data.status in ['available', 'reserved'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConnectionRequest(data) {
+      return data.keys().hasAll([
+          'senderUid', 'senderName', 'senderRole', 'senderLocation',
+          'receiverUid', 'receiverName', 'receiverRole', 'receiverLocation',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'senderUid', 'senderName', 'senderRole', 'senderLocation',
+          'receiverUid', 'receiverName', 'receiverRole', 'receiverLocation',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && isValidRole(data.senderRole)
+        && data.senderLocation is string && data.senderLocation.size() >= 1 && data.senderLocation.size() <= 100
+        && isValidShortId(data.receiverUid)
+        && data.receiverName is string && data.receiverName.size() >= 1 && data.receiverName.size() <= 80
+        && isValidRole(data.receiverRole)
+        && data.receiverLocation is string && data.receiverLocation.size() >= 1 && data.receiverLocation.size() <= 100
+        && data.senderUid != data.receiverUid
+        && (data.status in ['pending', 'accepted', 'rejected'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConnection(data) {
+      return data.keys().hasAll([
+          'user1Uid', 'user1Name', 'user1Role', 'user1Location',
+          'user2Uid', 'user2Name', 'user2Role', 'user2Location',
+          'chatId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'user1Uid', 'user1Name', 'user1Role', 'user1Location',
+          'user2Uid', 'user2Name', 'user2Role', 'user2Location',
+          'chatId', 'createdAt', 'updatedAt'
+        ])
+        && isValidShortId(data.user1Uid)
+        && data.user1Name is string && data.user1Name.size() >= 1 && data.user1Name.size() <= 80
+        && isValidRole(data.user1Role)
+        && data.user1Location is string && data.user1Location.size() >= 1 && data.user1Location.size() <= 100
+        && isValidShortId(data.user2Uid)
+        && data.user2Name is string && data.user2Name.size() >= 1 && data.user2Name.size() <= 80
+        && isValidRole(data.user2Role)
+        && data.user2Location is string && data.user2Location.size() >= 1 && data.user2Location.size() <= 100
+        && data.user1Uid < data.user2Uid
+        && isValidId(data.chatId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'recipientUid', 'senderUid', 'senderName', 'senderRole',
+          'type', 'relatedRequestId', 'message', 'read', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'recipientUid', 'senderUid', 'senderName', 'senderRole',
+          'type', 'relatedRequestId', 'message', 'read', 'createdAt', 'readAt'
+        ])
+        && isValidShortId(data.recipientUid)
+        && isValidShortId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && isValidRole(data.senderRole)
+        && (data.type in ['connection_request', 'connection_accepted'])
+        && isValidId(data.relatedRequestId)
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 200
+        && data.read is bool
+        && data.createdAt is timestamp
+        && (!('readAt' in data) || data.readAt is timestamp);
+    }
+
+    function isValidDealTerms(terms) {
+      return terms is map
+        && terms.keys().hasAll([
+          'pricePerQuintal', 'quantityQuintals', 'qualityGrade',
+          'transportMode', 'deliveryDate', 'paymentTerms',
+          'buyerConfirmed', 'farmerConfirmed', 'proposedByUid'
+        ])
+        && terms.keys().hasOnly([
+          'pricePerQuintal', 'quantityQuintals', 'qualityGrade',
+          'transportMode', 'deliveryDate', 'paymentTerms',
+          'buyerConfirmed', 'farmerConfirmed', 'proposedByUid', 'orderCreatedId'
+        ])
+        && terms.pricePerQuintal is number && terms.pricePerQuintal > 0 && terms.pricePerQuintal <= 1000000
+        && terms.quantityQuintals is number && terms.quantityQuintals > 0 && terms.quantityQuintals <= 100000
+        && isValidGrade(terms.qualityGrade)
+        && terms.transportMode is string && terms.transportMode.size() >= 1 && terms.transportMode.size() <= 80
+        && terms.deliveryDate is string && terms.deliveryDate.size() >= 1 && terms.deliveryDate.size() <= 40
+        && terms.paymentTerms is string && terms.paymentTerms.size() >= 1 && terms.paymentTerms.size() <= 120
+        && terms.buyerConfirmed is bool
+        && terms.farmerConfirmed is bool
+        && isValidShortId(terms.proposedByUid)
+        && (!('orderCreatedId' in terms) || isValidShortId(terms.orderCreatedId));
+    }
+
+    function isValidChatRequest(data) {
+      return data.keys().hasAll([
+          'listingId', 'cropName', 'grade', 'quantityQuintals',
+          'askingPricePerQuintal', 'locationLabel', 'buyerUid', 'buyerName',
+          'farmerUid', 'farmerName', 'status', 'buyerUnreadCount',
+          'farmerUnreadCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'chatType', 'connectionId', 'listingId', 'cropName', 'variety', 'grade',
+          'quantityQuintals', 'askingPricePerQuintal', 'locationLabel', 'buyerUid',
+          'buyerName', 'farmerUid', 'farmerName', 'status', 'buyerUnreadCount',
+          'farmerUnreadCount', 'lastMessagePreview', 'dealTerms',
+          'createdAt', 'updatedAt'
+        ])
+        && (!('chatType' in data) || (data.chatType in ['listing', 'connection']))
+        && (!('connectionId' in data) || isValidId(data.connectionId))
+        && isValidShortId(data.listingId)
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && (!('variety' in data) || (data.variety is string && data.variety.size() <= 80))
+        && isValidGrade(data.grade)
+        && data.quantityQuintals is number && data.quantityQuintals > 0 && data.quantityQuintals <= 100000
+        && data.askingPricePerQuintal is number && data.askingPricePerQuintal >= 0 && data.askingPricePerQuintal <= 1000000
+        && data.locationLabel is string && data.locationLabel.size() >= 1 && data.locationLabel.size() <= 120
+        && isValidShortId(data.buyerUid)
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80
+        && isValidShortId(data.farmerUid)
+        && data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 80
+        && (data.status in ['pending', 'accepted', 'rejected'])
+        && data.buyerUnreadCount is number && data.buyerUnreadCount >= 0 && data.buyerUnreadCount <= 100000
+        && data.farmerUnreadCount is number && data.farmerUnreadCount >= 0 && data.farmerUnreadCount <= 100000
+        && (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 160))
+        && (!('dealTerms' in data) || isValidDealTerms(data.dealTerms))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderUid', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderUid', 'senderName', 'senderRole', 'text', 'topic', 'createdAt'])
+        && isValidShortId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80
+        && (data.senderRole in ['buyer', 'farmer', 'transport'])
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && (!('topic' in data) || isValidTopic(data.topic))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'chatRequestId', 'listingId', 'buyerUid', 'buyerName',
+          'farmerUid', 'farmerName', 'cropName', 'quantityQuintals',
+          'agreedRatePerQuintal', 'qualityGrade', 'transportMode',
+          'deliveryDate', 'paymentTerms', 'originLocation',
+          'currentStage', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'chatRequestId', 'listingId', 'buyerUid', 'buyerName',
+          'farmerUid', 'farmerName', 'cropName', 'quantityQuintals',
+          'agreedRatePerQuintal', 'qualityGrade', 'transportMode',
+          'deliveryDate', 'paymentTerms', 'originLocation',
+          'currentStage', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.chatRequestId)
+        && isValidShortId(data.listingId)
+        && isValidShortId(data.buyerUid)
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80
+        && isValidShortId(data.farmerUid)
+        && data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 80
+        && data.cropName is string && data.cropName.size() >= 1 && data.cropName.size() <= 80
+        && data.quantityQuintals is number && data.quantityQuintals > 0 && data.quantityQuintals <= 100000
+        && data.agreedRatePerQuintal is number && data.agreedRatePerQuintal > 0 && data.agreedRatePerQuintal <= 1000000
+        && isValidGrade(data.qualityGrade)
+        && data.transportMode is string && data.transportMode.size() >= 1 && data.transportMode.size() <= 80
+        && data.deliveryDate is string && data.deliveryDate.size() >= 1 && data.deliveryDate.size() <= 40
+        && data.paymentTerms is string && data.paymentTerms.size() >= 1 && data.paymentTerms.size() <= 120
+        && data.originLocation is string && data.originLocation.size() >= 1 && data.originLocation.size() <= 120
+        && (data.currentStage in ['placed', 'farmer_confirmed', 'pickup_scheduled', 'in_transit', 'delivered'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Users (Public Non-PII Profile Directory) & PII Isolation
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidShortId(userId);
+      allow list: if isSignedIn() && isValidRole(resource.data.role);
+      allow create: if isEmailVerified()
+        && isValidShortId(userId)
+        && request.auth.uid == userId
+        && isValidUserPublicProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidShortId(userId)
+        && request.auth.uid == userId
+        && isValidUserPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'location', 'vehicleLabel', 'updatedAt']);
+      allow delete: if false;
+
+      match /private/contact {
+        allow get: if isSignedIn() && isValidShortId(userId) && request.auth.uid == userId;
+        allow list: if false;
+        allow create, update: if isEmailVerified()
+          && isValidShortId(userId)
+          && request.auth.uid == userId
+          && isValidUserPrivateContact(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    // 5. Crop Listings (Public marketplace fields, zero PII)
+    match /cropListings/{listingId} {
+      allow get: if isValidShortId(listingId);
+      allow list: if resource.data.status in ['available', 'reserved'];
+      allow create: if isEmailVerified()
+        && isValidShortId(listingId)
+        && isValidCropListing(incoming())
+        && incoming().farmerUid == request.auth.uid
+        && incoming().status == 'available'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidShortId(listingId)
+        && isValidCropListing(incoming())
+        && existing().farmerUid == request.auth.uid
+        && incoming().farmerUid == existing().farmerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'cropName', 'variety', 'category', 'grade', 'quantityQuintals',
+          'unitDisplay', 'askingPricePerQuintal', 'village', 'district',
+          'state', 'status', 'updatedAt'
+        ]);
+      allow delete: if isEmailVerified()
+        && isValidShortId(listingId)
+        && existing().farmerUid == request.auth.uid;
+    }
+
+    // 6. LinkedIn-Style Connection Requests (Strictly sorted pairId prevents duplicates)
+    match /connectionRequests/{requestId} {
+      function isConnectionReqMember(docData) {
+        return isSignedIn() && (docData.senderUid == request.auth.uid || docData.receiverUid == request.auth.uid);
+      }
+
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        (resource == null && (requestId.matches('^' + request.auth.uid + '__.+$') || requestId.matches('^.+__' + request.auth.uid + '$')))
+        || (resource != null && isConnectionReqMember(existing()))
+      );
+      allow list: if isSignedIn() && (resource.data.senderUid == request.auth.uid || resource.data.receiverUid == request.auth.uid);
+
+      allow create: if isEmailVerified()
+        && isValidId(requestId)
+        && isValidConnectionRequest(incoming())
+        && incoming().senderUid == request.auth.uid
+        && incoming().senderUid != incoming().receiverUid
+        && isSortedPairId(requestId, incoming().senderUid, incoming().receiverUid)
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().receiverUid))
+        && existsAfter(/databases/$(database)/documents/notifications/$('connreq_' + requestId));
+
+      // ONLY intended receiver can accept or reject a pending connection request
+      allow update: if isEmailVerified()
+        && isValidId(requestId)
+        && isValidConnectionRequest(incoming())
+        && existing().receiverUid == request.auth.uid
+        && existing().status == 'pending'
+        && incoming().senderUid == existing().senderUid
+        && incoming().receiverUid == existing().receiverUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          (
+            incoming().status == 'accepted'
+            && existsAfter(/databases/$(database)/documents/connections/$(requestId))
+            && existsAfter(/databases/$(database)/documents/notifications/$('connacc_' + requestId))
+          )
+          || incoming().status == 'rejected'
+        );
+
+      // Atomic cleanup when removing an accepted connection
+      allow delete: if isEmailVerified()
+        && isValidId(requestId)
+        && isConnectionReqMember(existing())
+        && existing().status == 'accepted'
+        && !existsAfter(/databases/$(database)/documents/connections/$(requestId));
+    }
+
+    // 7. Accepted Connections
+    match /connections/{connectionId} {
+      function isConnectionMember(docData) {
+        return isSignedIn() && (docData.user1Uid == request.auth.uid || docData.user2Uid == request.auth.uid);
+      }
+
+      allow get: if isValidId(connectionId) && isSignedIn() && (
+        (resource == null && (connectionId.matches('^' + request.auth.uid + '__.+$') || connectionId.matches('^.+__' + request.auth.uid + '$')))
+        || (resource != null && isConnectionMember(existing()))
+      );
+      allow list: if isSignedIn() && (resource.data.user1Uid == request.auth.uid || resource.data.user2Uid == request.auth.uid);
+
+      allow create: if isEmailVerified()
+        && isValidId(connectionId)
+        && isValidConnection(incoming())
+        && isSortedPairId(connectionId, incoming().user1Uid, incoming().user2Uid)
+        && (incoming().user1Uid == request.auth.uid || incoming().user2Uid == request.auth.uid)
+        && incoming().chatId == 'conn_' + connectionId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/connectionRequests/$(connectionId))
+        && get(/databases/$(database)/documents/connectionRequests/$(connectionId)).data.receiverUid == request.auth.uid
+        && get(/databases/$(database)/documents/connectionRequests/$(connectionId)).data.status == 'pending'
+        && getAfter(/databases/$(database)/documents/connectionRequests/$(connectionId)).data.status == 'accepted';
+
+      allow update: if false;
+
+      allow delete: if isEmailVerified()
+        && isValidId(connectionId)
+        && isConnectionMember(existing())
+        && !existsAfter(/databases/$(database)/documents/connectionRequests/$(connectionId));
+    }
+
+    // 8. Notifications (Strictly recipient-owned reads/updates/deletes + atomic request sync)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && resource != null && existing().recipientUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientUid == request.auth.uid;
+
+      allow create: if isEmailVerified()
+        && isValidId(notificationId)
+        && isValidNotification(incoming())
+        && incoming().senderUid == request.auth.uid
+        && incoming().recipientUid != request.auth.uid
+        && incoming().read == false
+        && incoming().createdAt == request.time
+        && !('readAt' in incoming())
+        && (
+          (
+            incoming().type == 'connection_request'
+            && notificationId == 'connreq_' + incoming().relatedRequestId
+            && existsAfter(/databases/$(database)/documents/connectionRequests/$(incoming().relatedRequestId))
+            && getAfter(/databases/$(database)/documents/connectionRequests/$(incoming().relatedRequestId)).data.senderUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/connectionRequests/$(incoming().relatedRequestId)).data.receiverUid == incoming().recipientUid
+            && getAfter(/databases/$(database)/documents/connectionRequests/$(incoming().relatedRequestId)).data.status == 'pending'
+          )
+          ||
+          (
+            incoming().type == 'connection_accepted'
+            && notificationId == 'connacc_' + incoming().relatedRequestId
+            && existsAfter(/databases/$(database)/documents/connectionRequests/$(incoming().relatedRequestId))
+            && getAfter(/databases/$(database)/documents/connectionRequests/$(incoming().relatedRequestId)).data.receiverUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/connectionRequests/$(incoming().relatedRequestId)).data.senderUid == incoming().recipientUid
+            && getAfter(/databases/$(database)/documents/connectionRequests/$(incoming().relatedRequestId)).data.status == 'accepted'
+          )
+        );
+
+      allow update: if isEmailVerified()
+        && isValidId(notificationId)
+        && existing().recipientUid == request.auth.uid
+        && isValidNotification(incoming())
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().senderUid == existing().senderUid
+        && incoming().type == existing().type
+        && incoming().relatedRequestId == existing().relatedRequestId
+        && incoming().createdAt == existing().createdAt
+        && incoming().read == true
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readAt']);
+
+      allow delete: if isEmailVerified()
+        && isValidId(notificationId)
+        && existing().recipientUid == request.auth.uid;
+    }
+
+    // 9. Buyer-Farmer Chat Requests & Connected User Conversations (Unified Messaging)
+    match /chatRequests/{requestId} {
+      function isParticipant(docData) {
+        return isSignedIn() && (docData.buyerUid == request.auth.uid || docData.farmerUid == request.auth.uid);
+      }
+
+      function isConnectionStillActive(docData) {
+        return !('connectionId' in docData)
+          || exists(/databases/$(database)/documents/connections/$(docData.connectionId));
+      }
+
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        (resource == null && (
+          requestId.matches('^.+__' + request.auth.uid + '$')
+          || requestId.matches('^conn_' + request.auth.uid + '__.+$')
+          || requestId.matches('^conn_.+__' + request.auth.uid + '$')
+        ))
+        || (resource != null && isParticipant(existing()) && isConnectionStillActive(existing()))
+      );
+      allow list: if isSignedIn() && (resource.data.buyerUid == request.auth.uid || resource.data.farmerUid == request.auth.uid);
+
+      // Create EITHER a listing chat request OR a connection-only conversation (only for active connections)
+      allow create: if isEmailVerified()
+        && isValidId(requestId)
+        && isValidChatRequest(incoming())
+        && incoming().buyerUid != incoming().farmerUid
+        && !('dealTerms' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          // Path A: Buyer initiates listing chat request
+          (
+            !('connectionId' in incoming())
+            && (!('chatType' in incoming()) || incoming().chatType == 'listing')
+            && requestId == (incoming().listingId + '__' + incoming().buyerUid)
+            && incoming().buyerUid == request.auth.uid
+            && incoming().status == 'pending'
+            && incoming().buyerUnreadCount == 0
+            && incoming().farmerUnreadCount == 1
+            && exists(/databases/$(database)/documents/cropListings/$(incoming().listingId))
+            && get(/databases/$(database)/documents/cropListings/$(incoming().listingId)).data.farmerUid == incoming().farmerUid
+          )
+          ||
+          // Path B: Connected user initiates connection-only private conversation
+          (
+            ('connectionId' in incoming())
+            && incoming().chatType == 'connection'
+            && requestId == ('conn_' + incoming().connectionId)
+            && incoming().listingId == 'connection'
+            && incoming().status == 'accepted'
+            && incoming().buyerUnreadCount == 0
+            && incoming().farmerUnreadCount == 0
+            && (request.auth.uid == incoming().buyerUid || request.auth.uid == incoming().farmerUid)
+            && exists(/databases/$(database)/documents/connections/$(incoming().connectionId))
+            && get(/databases/$(database)/documents/connections/$(incoming().connectionId)).data.user1Uid == incoming().buyerUid
+            && get(/databases/$(database)/documents/connections/$(incoming().connectionId)).data.user2Uid == incoming().farmerUid
+          )
+        );
+
+      allow update: if isEmailVerified()
+        && isValidId(requestId)
+        && isValidChatRequest(incoming())
+        && isParticipant(existing())
+        && isConnectionStillActive(existing())
+        && incoming().listingId == existing().listingId
+        && incoming().buyerUid == existing().buyerUid
+        && incoming().farmerUid == existing().farmerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Farmer accepts or rejects a pending listing chat request
+          (
+            !('connectionId' in existing())
+            && existing().farmerUid == request.auth.uid
+            && existing().status == 'pending'
+            && (incoming().status in ['accepted', 'rejected'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'farmerUnreadCount', 'updatedAt'])
+          )
+          ||
+          // Action 2: Mark unread messages read inside accepted chat
+          (
+            existing().status == 'accepted'
+            && incoming().status == 'accepted'
+            && (
+              (
+                existing().buyerUid == request.auth.uid
+                && incoming().buyerUnreadCount == 0
+                && incoming().diff(existing()).affectedKeys().hasOnly(['buyerUnreadCount', 'updatedAt'])
+              )
+              ||
+              (
+                existing().farmerUid == request.auth.uid
+                && incoming().farmerUnreadCount == 0
+                && incoming().diff(existing()).affectedKeys().hasOnly(['farmerUnreadCount', 'updatedAt'])
+              )
+            )
+          )
+          ||
+          // Action 3: Sync lastMessagePreview & increment recipient unread count during messaging
+          (
+            existing().status == 'accepted'
+            && incoming().status == 'accepted'
+            && (
+              (
+                existing().buyerUid == request.auth.uid
+                && incoming().farmerUnreadCount == existing().farmerUnreadCount + 1
+                && incoming().buyerUnreadCount == 0
+                && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'farmerUnreadCount', 'buyerUnreadCount', 'updatedAt'])
+              )
+              ||
+              (
+                existing().farmerUid == request.auth.uid
+                && incoming().buyerUnreadCount == existing().buyerUnreadCount + 1
+                && incoming().farmerUnreadCount == 0
+                && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'buyerUnreadCount', 'farmerUnreadCount', 'updatedAt'])
+              )
+            )
+          )
+          ||
+          // Action 4: Propose, mutually confirm deal terms, and link order ONLY for listing chats
+          (
+            !('connectionId' in existing())
+            && existing().status == 'accepted'
+            && incoming().status == 'accepted'
+            && ('dealTerms' in incoming())
+            && incoming().diff(existing()).affectedKeys().hasOnly(['dealTerms', 'updatedAt'])
+            && (
+              (
+                !('orderCreatedId' in incoming().dealTerms)
+                && incoming().dealTerms.proposedByUid == request.auth.uid
+                && (
+                  (existing().buyerUid == request.auth.uid && incoming().dealTerms.buyerConfirmed == true && incoming().dealTerms.farmerConfirmed == false)
+                  ||
+                  (existing().farmerUid == request.auth.uid && incoming().dealTerms.farmerConfirmed == true && incoming().dealTerms.buyerConfirmed == false)
+                )
+              )
+              ||
+              (
+                ('dealTerms' in existing())
+                && !('orderCreatedId' in existing().dealTerms)
+                && !('orderCreatedId' in incoming().dealTerms)
+                && incoming().dealTerms.pricePerQuintal == existing().dealTerms.pricePerQuintal
+                && incoming().dealTerms.quantityQuintals == existing().dealTerms.quantityQuintals
+                && incoming().dealTerms.qualityGrade == existing().dealTerms.qualityGrade
+                && incoming().dealTerms.transportMode == existing().dealTerms.transportMode
+                && incoming().dealTerms.deliveryDate == existing().dealTerms.deliveryDate
+                && incoming().dealTerms.paymentTerms == existing().dealTerms.paymentTerms
+                && incoming().dealTerms.proposedByUid == existing().dealTerms.proposedByUid
+                && (
+                  (existing().buyerUid == request.auth.uid && existing().dealTerms.farmerConfirmed == true && incoming().dealTerms.buyerConfirmed == true && incoming().dealTerms.farmerConfirmed == true)
+                  ||
+                  (existing().farmerUid == request.auth.uid && existing().dealTerms.buyerConfirmed == true && incoming().dealTerms.farmerConfirmed == true && incoming().dealTerms.buyerConfirmed == true)
+                )
+              )
+              ||
+              (
+                ('dealTerms' in existing())
+                && !('orderCreatedId' in existing().dealTerms)
+                && ('orderCreatedId' in incoming().dealTerms)
+                && incoming().dealTerms.pricePerQuintal == existing().dealTerms.pricePerQuintal
+                && incoming().dealTerms.quantityQuintals == existing().dealTerms.quantityQuintals
+                && incoming().dealTerms.qualityGrade == existing().dealTerms.qualityGrade
+                && incoming().dealTerms.transportMode == existing().dealTerms.transportMode
+                && incoming().dealTerms.deliveryDate == existing().dealTerms.deliveryDate
+                && incoming().dealTerms.paymentTerms == existing().dealTerms.paymentTerms
+                && incoming().dealTerms.proposedByUid == existing().dealTerms.proposedByUid
+                && existing().dealTerms.buyerConfirmed == true
+                && existing().dealTerms.farmerConfirmed == true
+                && incoming().dealTerms.buyerConfirmed == true
+                && incoming().dealTerms.farmerConfirmed == true
+                && existsAfter(/databases/$(database)/documents/orders/$(incoming().dealTerms.orderCreatedId))
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // 10. Messages Subcollection (Master Gate to parent chatRequest + active connection check)
+      match /messages/{messageId} {
+        function parentReq() {
+          return get(/databases/$(database)/documents/chatRequests/$(requestId)).data;
+        }
+
+        function isAcceptedChatMember() {
+          return isSignedIn()
+            && exists(/databases/$(database)/documents/chatRequests/$(requestId))
+            && parentReq().status == 'accepted'
+            && (parentReq().buyerUid == request.auth.uid || parentReq().farmerUid == request.auth.uid)
+            && (!('connectionId' in parentReq()) || exists(/databases/$(database)/documents/connections/$(parentReq().connectionId)));
+        }
+
+        allow get, list: if isValidId(requestId) && isAcceptedChatMember();
+
+        allow create: if isEmailVerified()
+          && isValidId(requestId)
+          && isValidShortId(messageId)
+          && isValidChatMessage(incoming())
+          && isAcceptedChatMember()
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && (
+            (
+              !('connectionId' in parentReq())
+              && (
+                (parentReq().buyerUid == request.auth.uid && incoming().senderRole == 'buyer')
+                || (parentReq().farmerUid == request.auth.uid && incoming().senderRole == 'farmer')
+              )
+            )
+            ||
+            (
+              ('connectionId' in parentReq())
+              && (incoming().senderRole in ['farmer', 'buyer', 'transport'])
+            )
+          )
+          && getAfter(/databases/$(database)/documents/chatRequests/$(requestId)).data.updatedAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 11. Orders (Only after mutual buyer + farmer confirmation of dealTerms)
+    match /orders/{orderId} {
+      allow get: if isSignedIn()
+        && isValidShortId(orderId)
+        && (existing().buyerUid == request.auth.uid || existing().farmerUid == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (resource.data.buyerUid == request.auth.uid || resource.data.farmerUid == request.auth.uid);
+
+      allow create: if isEmailVerified()
+        && isValidShortId(orderId)
+        && isValidOrder(incoming())
+        && (incoming().buyerUid == request.auth.uid || incoming().farmerUid == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/chatRequests/$(incoming().chatRequestId))
+        && get(/databases/$(database)/documents/chatRequests/$(incoming().chatRequestId)).data.status == 'accepted'
+        && get(/databases/$(database)/documents/chatRequests/$(incoming().chatRequestId)).data.buyerUid == incoming().buyerUid
+        && get(/databases/$(database)/documents/chatRequests/$(incoming().chatRequestId)).data.farmerUid == incoming().farmerUid
+        && getAfter(/databases/$(database)/documents/chatRequests/$(incoming().chatRequestId)).data.dealTerms.buyerConfirmed == true
+        && getAfter(/databases/$(database)/documents/chatRequests/$(incoming().chatRequestId)).data.dealTerms.farmerConfirmed == true
+        && getAfter(/databases/$(database)/documents/chatRequests/$(incoming().chatRequestId)).data.dealTerms.orderCreatedId == orderId;
+
+      allow update: if isEmailVerified()
+        && isValidShortId(orderId)
+        && isValidOrder(incoming())
+        && (existing().buyerUid == request.auth.uid || existing().farmerUid == request.auth.uid)
+        && incoming().chatRequestId == existing().chatRequestId
+        && incoming().listingId == existing().listingId
+        && incoming().buyerUid == existing().buyerUid
+        && incoming().farmerUid == existing().farmerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['currentStage', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

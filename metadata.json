@@ -1,0 +1,6 @@
+{
+  "name": "FasalDeal",
+  "description": "An AI-assisted agricultural marketplace connecting farmers, buyers, and transport partners with multilingual English, Hindi, and Hinglish support.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
